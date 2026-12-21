@@ -7,11 +7,13 @@ import {
     AbstractComponent,
     createProgram,
     diagnostics,
+    disposeProgram,
     type DocumentationEntryPoint,
     EntryPointStrategy,
     FancyConsoleLogger,
     getCommonDirectory,
     getEntryPoints,
+    getLivePrograms,
     getLoadedPaths,
     getPackageDirectories,
     getPreEmitDiagnostics,
@@ -586,7 +588,7 @@ export class Application extends AbstractComponent<
             building = true;
             rebuildQueued = false;
 
-            program?.dispose();
+            if (program) disposeProgram(program);
             const current = createProgram({
                 rootNames: this.options.getFileNames(),
                 options: this.options.getCompilerOptions(this.logger),
@@ -634,7 +636,7 @@ export class Application extends AbstractComponent<
 
             building = false;
             if (restarting) {
-                current.dispose();
+                disposeProgram(current);
                 exitWatch(true);
             } else if (rebuildQueued) {
                 void build();
@@ -659,7 +661,7 @@ export class Application extends AbstractComponent<
                         restarting = true;
                         this.clearWatches();
                         if (!building) {
-                            program?.dispose();
+                            if (program) disposeProgram(program);
                             exitWatch(true);
                         }
                         return;
@@ -865,14 +867,23 @@ export class Application extends AbstractComponent<
             this.logger.info(i18n.converting_project_at_0(nicePath(dir)));
             this.options = options;
             this.files = new ValidatingFileRegistry(options.getValue("basePath"));
-            let project = await this.convert();
-            if (project) {
-                this.validate(project);
-                const serialized = this.serializer.projectToObject(
-                    project,
-                    normalizePath(process.cwd()),
-                );
-                projects.push(serialized);
+            const existingPrograms = getLivePrograms();
+            let project: ProjectReflection | undefined;
+            try {
+                project = await this.convert();
+                if (project) {
+                    this.validate(project);
+                    const serialized = this.serializer.projectToObject(
+                        project,
+                        normalizePath(process.cwd()),
+                    );
+                    projects.push(serialized);
+                }
+            } finally {
+                // TS 7 programs live in the compiler process until disposed
+                for (const program of getLivePrograms()) {
+                    if (!existingPrograms.has(program)) disposeProgram(program);
+                }
             }
 
             // When debugging memory issues, it's useful to set these

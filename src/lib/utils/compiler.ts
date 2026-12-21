@@ -18,6 +18,7 @@ export interface CreateProgramOptions {
 }
 
 const rootNames = new WeakMap<ts.Program, readonly string[]>();
+const livePrograms = new Set<ts.Program>();
 
 export function createProgram(options: CreateProgramOptions): ts.Program {
     const program = getTypeScriptApi().createProgram(
@@ -26,7 +27,22 @@ export function createProgram(options: CreateProgramOptions): ts.Program {
         { projectReferences: options.projectReferences },
     );
     rootNames.set(program, options.rootNames);
+    livePrograms.add(program);
     return program;
+}
+
+/**
+ * Programs are held by the compiler process until disposed, so unlike TS 6,
+ * dropping all references to a program does not release its memory.
+ */
+export function disposeProgram(program: ts.Program): void {
+    livePrograms.delete(program);
+    program.dispose();
+}
+
+/** Snapshot of programs created by {@link createProgram} and not yet disposed. */
+export function getLivePrograms(): Set<ts.Program> {
+    return new Set(livePrograms);
 }
 
 export function getRootFileNames(program: ts.Program): readonly string[] {

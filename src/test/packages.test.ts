@@ -1,6 +1,7 @@
 import { deepStrictEqual as equal } from "assert";
 import { join } from "path";
-import { normalizePath } from "../lib/utils/index.js";
+import { Application, EntryPointStrategy } from "../lib/index.js";
+import { getLivePrograms, normalizePath } from "../lib/utils/index.js";
 import { expandPackages } from "../lib/utils/package-manifest.js";
 
 import { tempdirProject } from "./fs-fixture-builder.js";
@@ -179,5 +180,41 @@ describe("Packages support", () => {
 
         logger.expectNoOtherMessages();
         equal(packages, [normalizePath(project.cwd)]);
+    });
+
+    it("Disposes each package's programs after converting it", async () => {
+        using project = tempdirProject("dispose");
+        project.addJsonFile("tsconfig.json", {
+            compilerOptions: { strict: true },
+        });
+        for (const name of ["a", "b"]) {
+            project.addFile(`packages/${name}/index.ts`, `export const ${name} = 1;`);
+            project.addJsonFile(`packages/${name}/package.json`, {
+                name,
+                version: "1.0.0",
+                main: "index.ts",
+            });
+            project.addJsonFile(`packages/${name}/tsconfig.json`, {
+                extends: "../../tsconfig.json",
+            });
+        }
+        project.write();
+
+        const before = getLivePrograms();
+        const app = await Application.bootstrap({
+            entryPointStrategy: EntryPointStrategy.Packages,
+            entryPoints: [normalizePath(join(project.cwd, "packages/*"))],
+            name: "test",
+            readme: "none",
+        });
+        const logger = new TestLogger();
+        app.logger = logger;
+
+        const converted = await app.convert();
+        equal(
+            converted?.children?.map((c) => c.name),
+            ["a", "b"],
+        );
+        equal([...getLivePrograms()].filter((p) => !before.has(p)).length, 0);
     });
 });
