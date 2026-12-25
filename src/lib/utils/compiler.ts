@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "async_hooks";
 import * as ts from "../ts.js";
 
 let api: ts.API | undefined;
@@ -18,7 +19,7 @@ export interface CreateProgramOptions {
 }
 
 const rootNames = new WeakMap<ts.Program, readonly string[]>();
-const livePrograms = new Set<ts.Program>();
+const ownedPrograms = new AsyncLocalStorage<Set<ts.Program>>();
 
 export function createProgram(options: CreateProgramOptions): ts.Program {
     const program = getTypeScriptApi().createProgram(
@@ -27,22 +28,26 @@ export function createProgram(options: CreateProgramOptions): ts.Program {
         { projectReferences: options.projectReferences },
     );
     rootNames.set(program, options.rootNames);
-    livePrograms.add(program);
+    ownedPrograms.getStore()?.add(program);
     return program;
 }
 
 /**
+ * Runs `callback`, then disposes the programs it created with {@link createProgram}.
+ * Programs created elsewhere, including by overlapping calls, are not affected.
+ *
  * Programs are held by the compiler process until disposed, so unlike TS 6,
  * dropping all references to a program does not release its memory.
  */
-export function disposeProgram(program: ts.Program): void {
-    livePrograms.delete(program);
-    program.dispose();
-}
-
-/** Snapshot of programs created by {@link createProgram} and not yet disposed. */
-export function getLivePrograms(): Set<ts.Program> {
-    return new Set(livePrograms);
+export async function withOwnedPrograms<T>(callback: () => Promise<T>): Promise<T> {
+    const programs = new Set<ts.Program>();
+    try {
+        return await ownedPrograms.run(programs, callback);
+    } finally {
+        for (const program of programs) {
+            program.dispose();
+        }
+    }
 }
 
 export function getRootFileNames(program: ts.Program): readonly string[] {

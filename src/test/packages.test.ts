@@ -1,10 +1,11 @@
-import { deepStrictEqual as equal } from "assert";
+import { deepStrictEqual as equal, throws } from "assert";
 import { join } from "path";
-import { Application, EntryPointStrategy } from "../lib/index.js";
-import { getLivePrograms, normalizePath } from "../lib/utils/index.js";
+import { Application, Converter, EntryPointStrategy } from "../lib/index.js";
+import type * as ts from "../lib/ts.js";
+import { normalizePath } from "../lib/utils/index.js";
 import { expandPackages } from "../lib/utils/package-manifest.js";
 
-import { tempdirProject } from "./fs-fixture-builder.js";
+import { type ProjectAPI, tempdirProject } from "./fs-fixture-builder.js";
 import { TestLogger } from "./TestLogger.js";
 import { createGlobString, MinimatchSet } from "../lib/utils/paths.js";
 
@@ -182,39 +183,70 @@ describe("Packages support", () => {
         equal(packages, [normalizePath(project.cwd)]);
     });
 
-    it("Disposes each package's programs after converting it", async () => {
-        using project = tempdirProject("dispose");
-        project.addJsonFile("tsconfig.json", {
-            compilerOptions: { strict: true },
-        });
-        for (const name of ["a", "b"]) {
-            project.addFile(`packages/${name}/index.ts`, `export const ${name} = 1;`);
-            project.addJsonFile(`packages/${name}/package.json`, {
-                name,
-                version: "1.0.0",
-                main: "index.ts",
-            });
-            project.addJsonFile(`packages/${name}/tsconfig.json`, {
-                extends: "../../tsconfig.json",
-            });
+    describe("Program disposal", () => {
+        function addPackages(project: ProjectAPI, names: string[]) {
+            for (const name of names) {
+                project.addFile(`packages/${name}/index.ts`, `export function ${name}() {}`);
+                project.addJsonFile(`packages/${name}/package.json`, {
+                    name,
+                    version: "1.0.0",
+                    main: "index.ts",
+                });
+                project.addJsonFile(`packages/${name}/tsconfig.json`, {
+                    compilerOptions: { strict: true },
+                });
+            }
         }
-        project.write();
 
-        const before = getLivePrograms();
-        const app = await Application.bootstrap({
-            entryPointStrategy: EntryPointStrategy.Packages,
-            entryPoints: [normalizePath(join(project.cwd, "packages/*"))],
-            name: "test",
-            readme: "none",
+        async function getApp(project: ProjectAPI, names: string[]) {
+            const app = await Application.bootstrap({
+                entryPointStrategy: EntryPointStrategy.Packages,
+                entryPoints: names.map((name) => normalizePath(join(project.cwd, "packages", name))),
+                name: "test",
+                readme: "none",
+            });
+            app.logger = new TestLogger();
+
+            const programs: ts.Program[] = [];
+            app.converter.on(Converter.EVENT_BEGIN, (context) => {
+                programs.push(...context.programs);
+            });
+            return { app, programs };
+        }
+
+        function expectDisposed(programs: ts.Program[], count: number) {
+            equal(programs.length, count);
+            for (const program of programs) {
+                throws(() => program.getSemanticDiagnostics(), /snapshot \d+ not found|disposed/);
+            }
+        }
+
+        it("Disposes each package's programs after converting it", async () => {
+            using project = tempdirProject("dispose");
+            addPackages(project, ["a", "b"]);
+            project.write();
+
+            const { app, programs } = await getApp(project, ["a", "b"]);
+            const converted = await app.convert();
+            equal(converted?.children?.map((c) => c.name), ["a", "b"]);
+            expectDisposed(programs, 2);
         });
-        const logger = new TestLogger();
-        app.logger = logger;
 
-        const converted = await app.convert();
-        equal(
-            converted?.children?.map((c) => c.name),
-            ["a", "b"],
-        );
-        equal([...getLivePrograms()].filter((p) => !before.has(p)).length, 0);
+        it("Does not dispose programs owned by an overlapping conversion", async () => {
+            using project = tempdirProject("dispose-overlap");
+            addPackages(project, ["a", "b", "c", "d"]);
+            project.write();
+
+            const first = await getApp(project, ["a", "b"]);
+            const second = await getApp(project, ["c", "d"]);
+            const converted = await Promise.all([first.app.convert(), second.app.convert()]);
+
+            equal(
+                converted.map((p) => p?.children?.map((c) => c.name)),
+                [["a", "b"], ["c", "d"]],
+            );
+            expectDisposed(first.programs, 2);
+            expectDisposed(second.programs, 2);
+        });
     });
 });
