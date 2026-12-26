@@ -866,7 +866,7 @@ export class Application extends AbstractComponent<
             this.logger.info(i18n.converting_project_at_0(nicePath(dir)));
             this.options = options;
             this.files = new ValidatingFileRegistry(options.getValue("basePath"));
-            await withOwnedPrograms(async () => {
+            await withOwnedPrograms(options, async () => {
                 const project = await this.convert();
                 if (project) {
                     this.validate(project);

@@ -3,7 +3,7 @@ import { assertNever, type GlobString, i18n, type Logger, type NormalizedPath } 
 import * as FS from "fs";
 import { join, relative, resolve } from "path";
 import type * as ts from "../ts.js";
-import { createProgram, getRootFileNames, getTypeScriptApi } from "./compiler.js";
+import { createProgram, type CreateProgramOptions, getRootFileNames, getTypeScriptApi } from "./compiler.js";
 import { addInferredDeclarationMapPaths, resolveDeclarationMaps } from "./declaration-maps.js";
 import { discoverPackageJson, glob, inferPackageEntryPointPaths, isDir } from "./fs.js";
 import { expandPackages } from "./package-manifest.js";
@@ -401,20 +401,44 @@ function expandGlobs(globs: GlobString[], exclude: GlobString[], logger: Logger)
     return result;
 }
 
+// Each package gets its own Options instance. A plugin can start another
+// application during conversion, so an async context alone cannot identify the owner.
+const ownedPrograms = new WeakMap<Options, ts.Program[]>();
+
+/** Dispose all programs created for this package, including unused project references. */
+export async function withOwnedPrograms<T>(options: Options, callback: () => Promise<T>): Promise<T> {
+    const programs: ts.Program[] = [];
+    ownedPrograms.set(options, programs);
+    try {
+        return await callback();
+    } finally {
+        ownedPrograms.delete(options);
+        for (const program of programs) {
+            program.dispose();
+        }
+    }
+}
+
 function getEntryPrograms(
     inputFiles: string[],
     logger: Logger,
     options: Options,
 ) {
+    function createEntryProgram(config: CreateProgramOptions) {
+        const program = createProgram(config);
+        ownedPrograms.get(options)?.push(program);
+        return program;
+    }
+
     const noTsConfigFound = options.getFileNames().length === 0 &&
         options.getProjectReferences().length === 0;
 
     const rootProgram = noTsConfigFound
-        ? createProgram({
+        ? createEntryProgram({
             rootNames: inputFiles,
             options: options.getCompilerOptions(logger),
         })
-        : createProgram({
+        : createEntryProgram({
             rootNames: options.getFileNames(),
             options: options.getCompilerOptions(logger),
             projectReferences: options.getProjectReferences(),
@@ -437,7 +461,7 @@ function getEntryPrograms(
             if (!ref) continue; // This indicates bad configuration... will be reported later.
 
             programs.push(
-                createProgram({
+                createEntryProgram({
                     options: options.fixCompilerOptions(
                         ref.commandLine.options,
                         logger,

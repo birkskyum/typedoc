@@ -232,6 +232,30 @@ describe("Packages support", () => {
             expectDisposed(programs, 2);
         });
 
+        it("Keeps programs from another application alive inside a converter event", async () => {
+            using project = tempdirProject("dispose-plugin");
+            addPackages(project, ["a", "b"]);
+            project.write();
+
+            const { app, programs } = await getApp(project, ["a"]);
+            const other = await Application.bootstrap({
+                entryPoints: [join(project.cwd, "packages/b/index.ts")],
+                tsconfig: join(project.cwd, "packages/b/tsconfig.json"),
+            });
+            let external: ts.Program | undefined;
+            app.converter.on(Converter.EVENT_BEGIN, () => {
+                external = other.getEntryPoints()?.[0].program;
+            });
+
+            try {
+                await app.convert();
+                expectDisposed(programs, 1);
+                equal(external?.getSemanticDiagnostics(), []);
+            } finally {
+                external?.dispose();
+            }
+        });
+
         it("Does not dispose programs owned by an overlapping conversion", async () => {
             using project = tempdirProject("dispose-overlap");
             addPackages(project, ["a", "b", "c", "d"]);
