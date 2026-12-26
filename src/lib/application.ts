@@ -34,6 +34,7 @@ import {
     TypeDocReader,
     TYPESCRIPT_ROOT,
     ValidatingFileRegistry,
+    withOwnedPrograms,
     writeFile,
 } from "#node-utils";
 import { Deserializer, type JSONOutput, Serializer } from "#serialization";
@@ -886,21 +887,21 @@ export class Application extends AbstractComponent<
             this.logger.info(i18n.converting_project_at_0(nicePath(dir)));
             this.options = options;
             this.files = new ValidatingFileRegistry(options.getValue("basePath"));
-            let project = await this.convert();
-            if (project) {
-                this.validate(project);
-                const serialized = this.serializer.projectToObject(
-                    project,
-                    normalizePath(process.cwd()),
-                );
-                projects.push(serialized);
-            }
+            await withOwnedPrograms(options, async () => {
+                const project = await this.convert();
+                if (project) {
+                    this.validate(project);
+                    const serialized = this.serializer.projectToObject(
+                        project,
+                        normalizePath(process.cwd()),
+                    );
+                    projects.push(serialized);
+                }
+            });
 
-            // When debugging memory issues, it's useful to set these
+            // When debugging memory issues, it's useful to set this
             // here so that a breakpoint on the continue statement below
             // gets the memory as it ought to be with all TS objects released.
-            // eslint-disable-next-line no-useless-assignment
-            project = undefined;
             this.files = undefined!;
             // global.gc!();
 
