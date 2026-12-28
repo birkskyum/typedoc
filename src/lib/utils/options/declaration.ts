@@ -263,8 +263,8 @@ export interface TypeDocOptionMap {
      * }
      * ```
      *
-     * Note: Unfortunately, markdown-it doesn't ship its own types, so `parser` isn't
-     * strictly typed here.
+     * Note: `parser` isn't strictly typed here, so that using TypeDoc doesn't require
+     * markdown-it to be installed.
      */
     markdownItLoader: ManuallyValidatedOption<(parser: any) => void>;
     displayBasePath: NormalizedPath;

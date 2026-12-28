@@ -1,6 +1,5 @@
-import MarkdownIt from "markdown-it";
-// @types/markdown-it is busted, this type isn't exported with ESM.
-import type md from "markdown-it" with { "resolution-mode": "require" };
+import createMarkdownIt from "markdown-it";
+import type { MarkdownIt, MarkdownItOptions, Renderer as MarkdownItRenderer, Token } from "markdown-it";
 
 import { type CommentDisplayPart, Reflection, ReflectionKind, type RelativeLinkDisplayPart } from "#models";
 import { highlight, isLoadedLanguage, isSupportedLanguage, Option, type ValidationOptions } from "#node-utils";
@@ -314,7 +313,7 @@ export class MarkedPlugin extends ContextAwareRendererComponent {
      * @returns The options object for the markdown parser.
      */
     private setupParser() {
-        this.parser = MarkdownIt({
+        this.parser = createMarkdownIt({
             ...this.markdownItOptions,
             highlight: (code, lang) => {
                 code = this.getHighlighted(code, lang || "ts");
@@ -330,17 +329,20 @@ export class MarkedPlugin extends ContextAwareRendererComponent {
             },
         });
 
+        // markdown-it 15 no longer links domains without a protocol by default
+        this.parser.linkify.set({ fuzzyLink: true });
+
         githubAlertMarkdownPlugin(this.parser);
 
         const loader = this.application.options.getValue("markdownItLoader");
         loader(this.parser);
 
         function defaultRender(
-            tokens: md.Token[],
+            tokens: Token[],
             idx: number,
-            options: md.Options,
+            options: Required<MarkdownItOptions>,
             _env: any,
-            self: md.Renderer,
+            self: MarkdownItRenderer,
         ): string {
             return self.renderToken(tokens, idx, options);
         }
@@ -377,7 +379,7 @@ export class MarkedPlugin extends ContextAwareRendererComponent {
         const linkOpenRenderer = this.parser.renderer.rules["link_open"] || defaultRender;
         this.parser.renderer.rules["link_open"] = (tokens, idx, options, env, self) => {
             const token = tokens[idx];
-            const href = token.attrGet("href");
+            const href = token.attrGet("href")?.toString();
             if (href) {
                 // Note: This doesn't catch @link tags to reflections as those
                 // will be relative links. This will likely have to change with
@@ -389,7 +391,7 @@ export class MarkedPlugin extends ContextAwareRendererComponent {
                     !(href + "/").startsWith(this.hostedBaseUrl)
                 ) {
                     token.attrSet("target", "_blank");
-                    const classes = token.attrGet("class")?.split(" ") || [];
+                    const classes = token.attrGet("class")?.toString().split(" ") || [];
                     classes.push("external");
                     token.attrSet("class", classes.join(" "));
                 }
@@ -421,7 +423,7 @@ export class MarkedPlugin extends ContextAwareRendererComponent {
     }
 }
 
-function getTokenTextContent(token: md.Token): string {
+function getTokenTextContent(token: Token): string {
     // If there are children, we want their text content, not the full text content
     if (token.children) {
         return token.children.map(getTokenTextContent).join("");
@@ -466,7 +468,7 @@ function githubAlertMarkdownPlugin(md: MarkdownIt) {
     });
 }
 
-function checkForAlert(tokens: md.Token[], start: number, end: number) {
+function checkForAlert(tokens: Token[], start: number, end: number) {
     let alertKind = -1;
 
     // Search for the first "inline" token. That will be the blockquote text.

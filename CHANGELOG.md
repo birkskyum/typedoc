@@ -16,6 +16,7 @@ title: Changelog
   Variables with an `@enum` tag are still converted as enumerations.
 - Union members are now documented in the order they are written. TypeScript 7 sorts the members of unions which are inferred,
   so their order in generated documentation may change.
+- Updated markdown-it to v15. Plugins loaded with `markdownItLoader` need to support it.
 
 ### Features
 

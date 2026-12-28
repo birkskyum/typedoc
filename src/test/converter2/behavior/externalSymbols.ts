@@ -1,4 +1,4 @@
-import { ParseLinkTitleResult, Token } from "markdown-it";
+import { MarkdownItOptions, Token } from "markdown-it";
 
 /**
  * Testing custom external link resolution
@@ -7,4 +7,4 @@ import { ParseLinkTitleResult, Token } from "markdown-it";
 export type P = Promise<string>;
 
 export declare const T: Token;
-export declare const Pr: ParseLinkTitleResult;
+export declare const Pr: MarkdownItOptions;

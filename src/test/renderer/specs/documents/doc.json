@@ -38,6 +38,18 @@
                             ]
                         },
                         {
+                            "p": [
+                                "Link without a protocol:",
+                                {
+                                    "tag": "a",
+                                    "props": {
+                                        "href": "http://typedoc.org"
+                                    },
+                                    "children": "typedoc.org"
+                                }
+                            ]
+                        },
+                        {
                             "pre": [
                                 {
                                     "code.ts": "test();"
