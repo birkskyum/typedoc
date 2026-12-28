@@ -20,6 +20,7 @@ title: Changelog
 ### Features
 
 - Added the `tsserverPath` option and `TYPEDOC_TSSERVER_PATH` environment variable to choose the TypeScript 7 compiler executable TypeDoc starts, #3098.
+- Improved conversion performance by asking the TypeScript 7 compiler each question only once.
 
 ### Bug Fixes
 

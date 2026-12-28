@@ -58,6 +58,7 @@ export * from "./options/index.js";
 export * from "./reflections.js";
 export * from "./sort.js";
 
+export * from "./checker.js";
 export * from "./compiler.js";
 export * from "./declaration-maps.js";
 export * from "./highlighter.js";

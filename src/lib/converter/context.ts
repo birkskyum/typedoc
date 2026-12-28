@@ -26,7 +26,7 @@ import {
     getSignatureComment,
 } from "./comments/index.js";
 import { getDeclarations, getHumanName, getQualifiedName, isSourceFileDeclaration } from "#node-utils";
-import { findPackageForPath, normalizePath } from "#node-utils";
+import { findPackageForPath, getChecker, normalizePath } from "#node-utils";
 import { createSymbolIdImpl } from "./factories/symbol-id.js";
 import { type NormalizedPath, removeIf } from "#utils";
 
@@ -43,7 +43,7 @@ export class Context {
      * The TypeChecker instance returned by the TypeScript compiler.
      */
     get checker(): ts.Checker {
-        return this.program.getProject().checker;
+        return getChecker(this.program);
     }
 
     /**
