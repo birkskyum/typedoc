@@ -1,9 +1,11 @@
-import { deepStrictEqual as equal } from "assert";
+import { deepStrictEqual as equal, throws } from "assert";
 import { join } from "path";
+import { Application, Converter, EntryPointStrategy } from "../lib/index.js";
+import type * as ts from "../lib/ts.js";
 import { normalizePath } from "../lib/utils/index.js";
 import { expandPackages } from "../lib/utils/package-manifest.js";
 
-import { tempdirProject } from "./fs-fixture-builder.js";
+import { type ProjectAPI, tempdirProject } from "./fs-fixture-builder.js";
 import { TestLogger } from "./TestLogger.js";
 import { createGlobString, MinimatchSet } from "../lib/utils/paths.js";
 
@@ -179,5 +181,96 @@ describe("Packages support", () => {
 
         logger.expectNoOtherMessages();
         equal(packages, [normalizePath(project.cwd)]);
+    });
+
+    describe("Program disposal", () => {
+        function addPackages(project: ProjectAPI, names: string[]) {
+            for (const name of names) {
+                project.addFile(`packages/${name}/index.ts`, `export function ${name}() {}`);
+                project.addJsonFile(`packages/${name}/package.json`, {
+                    name,
+                    version: "1.0.0",
+                    main: "index.ts",
+                });
+                project.addJsonFile(`packages/${name}/tsconfig.json`, {
+                    compilerOptions: { strict: true },
+                });
+            }
+        }
+
+        async function getApp(project: ProjectAPI, names: string[]) {
+            const app = await Application.bootstrap({
+                entryPointStrategy: EntryPointStrategy.Packages,
+                entryPoints: names.map((name) => normalizePath(join(project.cwd, "packages", name))),
+                name: "test",
+                readme: "none",
+            });
+            app.logger = new TestLogger();
+
+            const programs: ts.Program[] = [];
+            app.converter.on(Converter.EVENT_BEGIN, (context) => {
+                programs.push(...context.programs);
+            });
+            return { app, programs };
+        }
+
+        function expectDisposed(programs: ts.Program[], count: number) {
+            equal(programs.length, count);
+            for (const program of programs) {
+                throws(() => program.getSemanticDiagnostics(), /snapshot \d+ not found|disposed/);
+            }
+        }
+
+        it("Disposes each package's programs after converting it", async () => {
+            using project = tempdirProject("dispose");
+            addPackages(project, ["a", "b"]);
+            project.write();
+
+            const { app, programs } = await getApp(project, ["a", "b"]);
+            const converted = await app.convert();
+            equal(converted?.children?.map((c) => c.name), ["a", "b"]);
+            expectDisposed(programs, 2);
+        });
+
+        it("Keeps programs from another application alive inside a converter event", async () => {
+            using project = tempdirProject("dispose-plugin");
+            addPackages(project, ["a", "b"]);
+            project.write();
+
+            const { app, programs } = await getApp(project, ["a"]);
+            const other = await Application.bootstrap({
+                entryPoints: [join(project.cwd, "packages/b/index.ts")],
+                tsconfig: join(project.cwd, "packages/b/tsconfig.json"),
+            });
+            let external: ts.Program | undefined;
+            app.converter.on(Converter.EVENT_BEGIN, () => {
+                external = other.getEntryPoints()?.[0].program;
+            });
+
+            try {
+                await app.convert();
+                expectDisposed(programs, 1);
+                equal(external?.getSemanticDiagnostics(), []);
+            } finally {
+                external?.dispose();
+            }
+        });
+
+        it("Does not dispose programs owned by an overlapping conversion", async () => {
+            using project = tempdirProject("dispose-overlap");
+            addPackages(project, ["a", "b", "c", "d"]);
+            project.write();
+
+            const first = await getApp(project, ["a", "b"]);
+            const second = await getApp(project, ["c", "d"]);
+            const converted = await Promise.all([first.app.convert(), second.app.convert()]);
+
+            equal(
+                converted.map((p) => p?.children?.map((c) => c.name)),
+                [["a", "b"], ["c", "d"]],
+            );
+            expectDisposed(first.programs, 2);
+            expectDisposed(second.programs, 2);
+        });
     });
 });
