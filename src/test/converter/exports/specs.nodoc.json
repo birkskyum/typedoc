@@ -14,7 +14,7 @@
             "flags": {},
             "children": [
                 {
-                    "id": 42,
+                    "id": 46,
                     "name": "b",
                     "variant": "reference",
                     "kind": 4194304,
@@ -38,7 +38,7 @@
                     "target": 18
                 },
                 {
-                    "id": 47,
+                    "id": 45,
                     "name": "Mod2",
                     "variant": "reference",
                     "kind": 4194304,
@@ -66,8 +66,8 @@
                 {
                     "title": "References",
                     "children": [
-                        42,
-                        47
+                        46,
+                        45
                     ]
                 }
             ],
@@ -327,15 +327,15 @@
             "packagePath": "src/test/converter/exports/mod.ts",
             "qualifiedName": "default"
         },
-        "42": {
-            "packageName": "typedoc",
-            "packagePath": "src/test/converter/exports/mod.ts",
-            "qualifiedName": "b"
-        },
-        "47": {
+        "45": {
             "packageName": "typedoc",
             "packagePath": "src/test/converter/exports/export.ts",
             "qualifiedName": "Mod2"
+        },
+        "46": {
+            "packageName": "typedoc",
+            "packagePath": "src/test/converter/exports/mod.ts",
+            "qualifiedName": "b"
         }
     },
     "files": {

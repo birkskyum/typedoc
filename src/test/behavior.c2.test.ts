@@ -1577,4 +1577,24 @@ describe("Behavior Tests", () => {
         const bad = query(project, "Math.BadAlias");
         equal(bad.comment?.modifierTags, new Set(["@reexport"]));
     });
+
+    describe("Supports the @primaryExport tag", () => {
+        const fsTree = {
+            Dir: { "Constructor:constructor": "Constructor" },
+            readFile: "Function",
+        };
+        const exportsTree = { fs: fsTree, Dir: "Reference", readFile: "Reference" };
+
+        it("Before an export * of the same module", () => {
+            equal(reflToTree(convert("primaryExport/direct")), exportsTree);
+        });
+
+        it("In a module included with export *", () => {
+            equal(reflToTree(convert("primaryExport/star")), exportsTree);
+        });
+
+        it("In a module exported as a namespace", () => {
+            equal(reflToTree(convert("primaryExport/nested")), { api: exportsTree });
+        });
+    });
 });

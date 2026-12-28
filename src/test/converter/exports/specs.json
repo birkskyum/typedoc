@@ -288,7 +288,7 @@
                     "target": 18
                 },
                 {
-                    "id": 42,
+                    "id": 46,
                     "name": "b",
                     "variant": "reference",
                     "kind": 4194304,
@@ -312,7 +312,7 @@
                     "target": 18
                 },
                 {
-                    "id": 44,
+                    "id": 42,
                     "name": "c",
                     "variant": "reference",
                     "kind": 4194304,
@@ -344,7 +344,7 @@
                     "target": 20
                 },
                 {
-                    "id": 45,
+                    "id": 43,
                     "name": "Mod",
                     "variant": "reference",
                     "kind": 4194304,
@@ -360,7 +360,7 @@
                     "target": 17
                 },
                 {
-                    "id": 47,
+                    "id": 45,
                     "name": "Mod2",
                     "variant": "reference",
                     "kind": 4194304,
@@ -384,7 +384,7 @@
                     "target": 17
                 },
                 {
-                    "id": 46,
+                    "id": 44,
                     "name": "ModDefault",
                     "variant": "reference",
                     "kind": 4194304,
@@ -400,7 +400,7 @@
                     "target": 40
                 },
                 {
-                    "id": 43,
+                    "id": 47,
                     "name": "ThisModule",
                     "variant": "reference",
                     "kind": 4194304,
@@ -434,13 +434,13 @@
                     "title": "References",
                     "children": [
                         34,
-                        42,
-                        44,
-                        36,
-                        45,
-                        47,
                         46,
-                        43
+                        42,
+                        36,
+                        43,
+                        45,
+                        44,
+                        47
                     ]
                 }
             ],
@@ -1174,33 +1174,33 @@
         },
         "42": {
             "packageName": "typedoc",
-            "packagePath": "src/test/converter/exports/mod.ts",
-            "qualifiedName": "b"
-        },
-        "43": {
-            "packageName": "typedoc",
-            "packagePath": "src/test/converter/exports/mod.ts",
-            "qualifiedName": "ThisModule"
-        },
-        "44": {
-            "packageName": "typedoc",
             "packagePath": "src/test/converter/exports/export.ts",
             "qualifiedName": "c"
         },
-        "45": {
+        "43": {
             "packageName": "typedoc",
             "packagePath": "src/test/converter/exports/export.ts",
             "qualifiedName": "Mod"
         },
-        "46": {
+        "44": {
             "packageName": "typedoc",
             "packagePath": "src/test/converter/exports/export.ts",
             "qualifiedName": "ModDefault"
         },
-        "47": {
+        "45": {
             "packageName": "typedoc",
             "packagePath": "src/test/converter/exports/export.ts",
             "qualifiedName": "Mod2"
+        },
+        "46": {
+            "packageName": "typedoc",
+            "packagePath": "src/test/converter/exports/mod.ts",
+            "qualifiedName": "b"
+        },
+        "47": {
+            "packageName": "typedoc",
+            "packagePath": "src/test/converter/exports/mod.ts",
+            "qualifiedName": "ThisModule"
         },
         "48": {
             "packageName": "typedoc",

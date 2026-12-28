@@ -68,7 +68,7 @@ import { MergeModuleWithPlugin } from "./plugins/MergeModuleWithPlugin.js";
 import { PackagePlugin } from "./plugins/PackagePlugin.js";
 import { SourcePlugin } from "./plugins/SourcePlugin.js";
 import { TypePlugin } from "./plugins/TypePlugin.js";
-import { resolveAliasedSymbol } from "./utilities/symbols.js";
+import { getExportsOfModule, resolveAliasedSymbol } from "./utilities/symbols.js";
 
 export interface ConverterEvents {
     begin: [Context];
@@ -861,8 +861,7 @@ function getExports(
         // We need to filter for types because otherwise static methods can show up as both
         // members of the export= class and as functions if a class is directly exported.
         result = [exportEq].concat(
-            context.checker
-                .getExportsOfModule(symbol!)
+            getExportsOfModule(symbol!, context.checker)
                 .filter(
                     (s) =>
                         // TypeScript 7 also lists export= itself.
@@ -874,8 +873,7 @@ function getExports(
                 ),
         );
     } else if (symbol) {
-        result = context.checker
-            .getExportsOfModule(symbol)
+        result = getExportsOfModule(symbol, context.checker)
             .filter((s) => !hasAllFlags(s.flags, ts.SymbolFlags.Prototype));
 
         if (result.length === 0) {

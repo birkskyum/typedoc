@@ -33,7 +33,7 @@ import {
 import { convertJsDocAlias, convertJsDocCallback } from "./jsdoc.js";
 import { getHeritageTypes } from "./utilities/nodes.js";
 import { removeUndefined } from "./utilities/reflections.js";
-import { resolveAliasedSymbol } from "./utilities/symbols.js";
+import { getExportsOfModule, resolveAliasedSymbol } from "./utilities/symbols.js";
 
 const symbolConverters: {
     [K in ts.SymbolFlags]?: (
@@ -328,8 +328,7 @@ function convertNamespace(
 
     convertSymbols(
         context.withScope(reflection),
-        context.checker
-            .getExportsOfModule(symbol)
+        getExportsOfModule(symbol, context.checker)
             .filter((s) => s.flags & exportFlags),
     );
 }
