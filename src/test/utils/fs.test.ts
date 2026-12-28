@@ -3,7 +3,7 @@ import { createServer } from "net";
 import { type Project, tempdirProject } from "../fs-fixture-builder.js";
 import { type AssertionError, deepStrictEqual as equal } from "assert";
 import { basename, dirname, join, normalize, resolve } from "path";
-import { createGlobString, glob, inferPackageEntryPointPaths, normalizePath } from "#node-utils";
+import { createGlobString, findPackageForPath, glob, inferPackageEntryPointPaths, normalizePath } from "#node-utils";
 import type { NormalizedPath } from "#utils";
 
 describe("fs.ts", () => {
@@ -146,6 +146,30 @@ describe("fs.ts", () => {
                         });
                     }
                 });
+        });
+    });
+
+    describe("findPackageForPath", () => {
+        it("Finds the package from a path in node_modules", () => {
+            equal(findPackageForPath("/a/node_modules/b/c.d.ts"), ["b", "/a/node_modules/b"]);
+            equal(findPackageForPath("/a/node_modules/@b/c/d.d.ts"), ["@b/c", "/a/node_modules/@b/c"]);
+        });
+
+        it("Reports the lib files of each compiler as part of typescript", () => {
+            for (
+                const name of [
+                    "@typescript/typescript-darwin-arm64",
+                    "@typescript/native-preview-linux-x64",
+                    "@tsrs/darwin-arm64",
+                    "@tsrs/linux-x64-musl",
+                    "@tsrs/win32-x64",
+                ]
+            ) {
+                equal(findPackageForPath(`/a/node_modules/${name}/lib.es5.d.ts`), [
+                    "typescript",
+                    `/a/node_modules/${name}`,
+                ]);
+            }
         });
     });
 

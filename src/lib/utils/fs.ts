@@ -309,9 +309,9 @@ export function discoverPackageJson(
 // dir -> package info
 const packageCache = new Map<string, [packageName: string, packageDir: string]>();
 
-// TypeScript 7 ships its lib.*.d.ts files in a package for each platform. Report them as part
-// of the typescript package, as with TypeScript 6.
-const compilerPlatformPackage = /^@typescript\/(typescript|native-preview)-/;
+// TypeScript 7 and tsrs ship their lib.*.d.ts files in a package for each platform. Report them as
+// part of the typescript package, as with TypeScript 6.
+const compilerPlatformPackage = /^@(typescript\/(typescript|native-preview)|tsrs\/\w+)-/;
 
 export function findPackageForPath(sourcePath: string): readonly [packageName: string, packageDir: string] | undefined {
     // Attempt to decide package name from path if it contains "node_modules"

@@ -38,6 +38,10 @@ export function createSymbolIdImpl(symbol: ts.Symbol, declaration?: ts.Declarati
         let packageDir: string;
         [packageName, packageDir] = packageInfo;
         packagePath = normalizePath(relative(packageDir, sourceFileName));
+        // tsrs has its lib.*.d.ts files in the root of the package, TypeScript has them in lib.
+        if (packageName === "typescript" && !packagePath.includes("/")) {
+            packagePath = normalizePath(`lib/${packagePath}`);
+        }
     } else {
         packageName = ReflectionSymbolId.UNKNOWN_PACKAGE;
         packagePath = normalizePath(sourceFileName);
