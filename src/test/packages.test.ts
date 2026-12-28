@@ -239,8 +239,8 @@ describe("Packages support", () => {
 
             const { app, programs } = await getApp(project, ["a"]);
             const other = await Application.bootstrap({
-                entryPoints: [join(project.cwd, "packages/b/index.ts")],
-                tsconfig: join(project.cwd, "packages/b/tsconfig.json"),
+                entryPoints: [normalizePath(join(project.cwd, "packages/b/index.ts"))],
+                tsconfig: normalizePath(join(project.cwd, "packages/b/tsconfig.json")),
             });
             let external: ts.Program | undefined;
             app.converter.on(Converter.EVENT_BEGIN, () => {
