@@ -395,13 +395,14 @@ export class Converter extends AbstractComponent<Application, ConverterEvents> {
      * @internal
      */
     convertType(context: Context, node: ConvertibleTypeNode | undefined): SomeType;
-    convertType(context: Context, type: ts.Type, node?: ts.TypeNode): SomeType;
+    convertType(context: Context, type: ts.Type, node?: ts.TypeNode, writtenNode?: ts.TypeNode): SomeType;
     convertType(
         context: Context,
         typeOrNode: ConvertibleTypeNode | ts.Type | undefined,
         maybeNode?: ts.TypeNode,
+        writtenNode?: ts.TypeNode,
     ): SomeType {
-        return convertType(context, typeOrNode, maybeNode);
+        return convertType(context, typeOrNode, maybeNode, writtenNode);
     }
 
     /**

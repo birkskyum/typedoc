@@ -80,6 +80,8 @@ export function convertIndexSignatures(context: Context, type: ts.Type) {
         index.type = context.converter.convertType(
             ic,
             indexInfo.valueType,
+            undefined,
+            declaration?.type,
         );
 
         context.registerReflection(index, declaration && context.checker.getSymbolOfDeclaration(declaration));

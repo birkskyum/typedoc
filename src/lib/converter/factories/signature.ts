@@ -131,7 +131,7 @@ export function createSignature(
 
     const predicate = context.checker.getTypePredicateOfSignature(signature);
     if (predicate) {
-        sigRef.type = convertPredicate(predicate, sigRefCtx);
+        sigRef.type = convertPredicate(predicate, sigRefCtx, declaration?.type);
     } else if (kind == ReflectionKind.SetSignature) {
         sigRef.type = new IntrinsicType("void");
     } else if (declaration?.type?.kind === ts.SyntaxKind.ThisType) {
@@ -141,6 +141,7 @@ export function createSignature(
             sigRefCtx,
             signature.getReturnType(),
             declaration && getTypeAnnotation(declaration),
+            declaration?.type,
         );
     }
 
@@ -302,6 +303,7 @@ function convertParameters(
                 context.withScope(paramRefl),
                 type,
                 typeNode,
+                declaration?.type,
             );
             if (jsDocTag && isJSDocVariadicParameterTag(jsDocTag) && paramRefl.type.type !== "array") {
                 paramRefl.type = new ArrayType(paramRefl.type);
@@ -466,10 +468,10 @@ export function convertTypeParameters(
         const paramCtx = context.withScope(paramRefl);
 
         paramRefl.type = constraintT
-            ? context.converter.convertType(paramCtx, constraintT)
+            ? context.converter.convertType(paramCtx, constraintT, undefined, declaration?.constraint)
             : void 0;
         paramRefl.default = defaultT
-            ? context.converter.convertType(paramCtx, defaultT)
+            ? context.converter.convertType(paramCtx, defaultT, undefined, declaration?.defaultType)
             : void 0;
 
         // No way to determine this from the type parameter itself, need to go back to the declaration
@@ -566,6 +568,7 @@ function getVariance(
 function convertPredicate(
     predicate: ts.TypePredicate,
     context: Context,
+    node: ts.TypeNode | undefined,
 ): PredicateType {
     let name: string;
     switch (predicate.kind) {
@@ -595,7 +598,12 @@ function convertPredicate(
         name,
         asserts,
         predicate.type
-            ? context.converter.convertType(context, predicate.type)
+            ? context.converter.convertType(
+                context,
+                predicate.type,
+                undefined,
+                node && ts.isTypePredicateNode(node) ? node.type : undefined,
+            )
             : void 0,
     );
 }

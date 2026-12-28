@@ -28,6 +28,7 @@ import {
     UnknownType,
 } from "#models";
 import { type TranslatedString, zip } from "#utils";
+import { getDeclarations } from "#node-utils";
 import type { Context } from "./context.js";
 import { ConverterEvents } from "./converter-events.js";
 import { convertIndexSignatures } from "./factories/index-signature.js";
@@ -54,12 +55,15 @@ export interface TypeConverter<
     // With TypeScript 7 this node is a copy which only exists in this process, so
     // it has no symbols and cannot be passed back to the checker.
     // We *may* also have an original node which is the node the type was originally
-    // retrieved from.
+    // retrieved from, and a written node, which is the part of it that declares this
+    // type. The written node may only be used to order the members of unions, as its
+    // type parameters might have been replaced in the type.
     convertType(
         context: Context,
         type: TType,
         serializedNode: TNode,
         originalNode: ts.TypeNode | undefined,
+        writtenNode: ts.TypeNode | undefined,
     ): SomeType;
 }
 
@@ -134,6 +138,7 @@ export function convertType(
     context: Context,
     typeOrNode: ts.Type | ConvertibleTypeNode | undefined,
     maybeNode?: ts.TypeNode,
+    writtenNode: ts.TypeNode | undefined = maybeNode,
 ): SomeType {
     if (!typeOrNode) {
         return new IntrinsicType("any");
@@ -160,7 +165,7 @@ export function convertType(
     if (typeOrNode.isUnionType() && !typeOrNode.getAliasSymbol()) {
         const origin = typeOrNode.getOrigin();
         if (origin) {
-            return convertType(context, origin);
+            return convertType(context, origin, undefined, writtenNode);
         }
     }
 
@@ -197,6 +202,7 @@ export function convertType(
             typeOrNode,
             node,
             maybeNode,
+            writtenNode,
         );
         --typeConversionDepth;
         seenTypes.delete(typeOrNode.id);
@@ -211,13 +217,13 @@ const arrayConverter: TypeConverter<ts.ArrayTypeNode, ts.TypeReference> = {
     convert(context, node) {
         return new ArrayType(convertType(context, node.elementType));
     },
-    convertType(context, type) {
+    convertType(context, type, _node, _originalNode, writtenNode) {
         const aliasTypeArguments = type.getAliasTypeArguments();
         const params = aliasTypeArguments.length ? aliasTypeArguments : context.checker.getTypeArguments(type);
         // This is *almost* always true... except for when this type is in the constraint of a type parameter see GH#1408
         // assert(params.length === 1);
         assert(params.length > 0);
-        return new ArrayType(convertType(context, params[0]));
+        return new ArrayType(convertType(context, params[0], undefined, getWrittenTypeArguments(writtenNode)[0]));
     },
 };
 
@@ -535,9 +541,9 @@ const jsDocVariadicTypeConverter: TypeConverter<ts.JSDocVariadicType> = {
     convert(context, node) {
         return new ArrayType(convertType(context, node.type));
     },
-    convertType(context, type, _node, origNode) {
+    convertType(context, type, _node, origNode, writtenNode) {
         assert(isTypeReference(type));
-        return arrayConverter.convertType(context, type, null!, origNode);
+        return arrayConverter.convertType(context, type, null!, origNode, writtenNode);
     },
 };
 
@@ -789,7 +795,7 @@ const referenceConverter: TypeConverter<
         ref.typeArguments = node.typeArguments?.map((type) => convertType(context, type));
         return ref;
     },
-    convertType(context, type, node, originalNode) {
+    convertType(context, type, node, originalNode, writtenNode) {
         // A union which happens to refer to an enumeration has no symbol, but its members
         // are enum members whose parent is the enumeration. TypeScript 6 put these symbols
         // on the serialized node, which TypeScript 7 does not.
@@ -855,9 +861,10 @@ const referenceConverter: TypeConverter<
                 ? (originalNode.typeArguments?.length ?? 0)
                 : args?.length;
 
+            const writtenArgs = getWrittenTypeArguments(writtenNode);
             ref.typeArguments = args
                 ?.slice(0, maxArgLength)
-                .map((ref) => convertType(context, ref));
+                .map((ref, i) => convertType(context, ref, undefined, writtenArgs[i]));
         }
         return ref;
     },
@@ -1030,10 +1037,11 @@ const tupleConverter = {
         const elements = node.elements.map((node) => convertType(context, node));
         return new TupleType(elements);
     },
-    convertType(context, type, node) {
+    convertType(context, type, node, _originalNode, writtenNode) {
         const target = type.getTarget();
         const types = context.checker.getTypeArguments(type).slice(0, node.elements.length);
-        let elements = types.map((type) => convertType(context, type));
+        const writtenArgs = getWrittenTypeArguments(writtenNode);
+        let elements = types.map((type, i) => convertType(context, type, undefined, writtenArgs[i]));
 
         if (target.labeledElementDeclarations) {
             const namedDeclarations = target.labeledElementDeclarations;
@@ -1093,14 +1101,15 @@ const typeOperatorConverter: TypeConverter<ts.TypeOperatorNode> = {
             supportedOperatorNames[node.operator],
         );
     },
-    convertType(context, type, node) {
+    convertType(context, type, node, _originalNode, writtenNode) {
         // readonly is only valid on array and tuple literal types.
         if (node.operator === ts.SyntaxKind.ReadonlyKeyword) {
             const resolved = resolveReference(type);
             assert(isObjectType(resolved));
+            const writtenArgs = getWrittenTypeArguments(writtenNode);
             const args = context.checker
                 .getTypeArguments(type as ts.TypeReference)
-                .map((type) => convertType(context, type));
+                .map((type, i) => convertType(context, type, undefined, writtenArgs[i]));
             const inner = resolved.objectFlags & ts.ObjectFlags.Tuple
                 ? new TupleType(args)
                 : new ArrayType(args[0]);
@@ -1128,8 +1137,8 @@ const unionConverter: TypeConverter<ts.UnionTypeNode, ts.UnionType> = {
             node.types.map((type) => convertType(context, type)),
         );
     },
-    convertType(context, type) {
-        const types = type.getTypes().map((type) => convertType(context, type));
+    convertType(context, type, _node, _originalNode, writtenNode) {
+        const types = convertUnionMembers(context, type, writtenNode);
         normalizeUnion(types);
         sortUnion(types);
 
@@ -1242,6 +1251,64 @@ function kindToModifier(
     }
 }
 
+/**
+ * Convert the members of a union in the order they are written. TypeScript 7 sorts them,
+ * and TypeScript 6 used the order in which the program first mentioned each member.
+ * Members which are not written, such as those of a type argument, go last.
+ */
+function convertUnionMembers(context: Context, type: ts.UnionType, writtenNode: ts.TypeNode | undefined): SomeType[] {
+    const nodes = getWrittenUnionMembers(writtenNode);
+    const positions = new Map<ts.Type["id"], number>();
+    if (nodes.length > 1) {
+        for (const [index, member] of context.checker.getTypeAtLocation(nodes).entries()) {
+            // The members of an alias or boolean are flattened into the union.
+            for (const { id } of member.isUnionType() ? [member, ...member.getTypes()] : [member]) {
+                if (!positions.has(id)) positions.set(id, index);
+            }
+        }
+    }
+
+    const position = (member: ts.Type) => positions.get(member.id) ?? nodes.length;
+    return type.getTypes()
+        .toSorted((a, b) => position(a) - position(b))
+        .map((member) => convertType(context, member, undefined, nodes[position(member)]));
+}
+
+function getWrittenUnionMembers(node: ts.TypeNode | undefined): ts.TypeNode[] {
+    if (node && ts.isParenthesizedTypeNode(node)) {
+        return getWrittenUnionMembers(node.type);
+    }
+    if (node && ts.isUnionTypeNode(node)) {
+        return node.types.flatMap(getWrittenUnionMembers);
+    }
+    return node ? [node] : [];
+}
+
+/**
+ * Get the nodes for the type arguments of a reference, or the elements of an array or tuple.
+ */
+function getWrittenTypeArguments(node: ts.TypeNode | undefined): readonly ts.TypeNode[] {
+    if (!node) return [];
+    if (ts.isParenthesizedTypeNode(node) || ts.isTypeOperatorNode(node)) {
+        return getWrittenTypeArguments(node.type);
+    }
+    if (ts.isArrayTypeNode(node)) {
+        return [node.elementType];
+    }
+    if (ts.isTupleTypeNode(node)) {
+        return node.elements.map((element) => {
+            if (ts.isNamedTupleMember(element)) {
+                return element.dotDotDotToken ? getWrittenTypeArguments(element.type)[0] ?? element.type : element.type;
+            }
+            if (ts.isRestTypeNode(element)) {
+                return getWrittenTypeArguments(element.type)[0] ?? element.type;
+            }
+            return ts.isOptionalTypeNode(element) ? element.type : element;
+        });
+    }
+    return ts.isTypeReferenceNode(node) ? node.typeArguments ?? [] : [];
+}
+
 function sortUnion(types: SomeType[]) {
     // If every member of the union is a literal numeric type, sort in ascending order
     if (types.every(t => t.type === "literal" && typeof t.value === "number")) {
@@ -1300,8 +1367,9 @@ function normalizeUnion(types: SomeType[]) {
 
 function convertTypeInlined(context: Context, type: ts.Type): SomeType {
     if (type.isUnionType()) {
-        const types = type.getTypes().map(type => convertType(context, type));
-        return new UnionType(types);
+        const alias = type.getAliasSymbol();
+        const declaration = alias && getDeclarations(alias).find(ts.isTypeAliasDeclaration);
+        return new UnionType(convertUnionMembers(context, type, declaration?.type));
     }
 
     if (type.isIntersectionType()) {
@@ -1320,7 +1388,7 @@ function convertTypeInlined(context: Context, type: ts.Type): SomeType {
     if (type.isTupleType()) {
         const tupleNode = context.checker.typeToTypeNode(type.getTarget(), void 0, ts.NodeBuilderFlags.IgnoreErrors)!;
         if (ts.isTupleTypeNode(tupleNode)) {
-            return tupleConverter.convertType(context, type, tupleNode);
+            return tupleConverter.convertType(context, type, tupleNode, undefined, undefined);
         }
     }
 

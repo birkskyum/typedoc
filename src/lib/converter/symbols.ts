@@ -828,6 +828,7 @@ function convertProperty(
 
     const declaration = declarations[0];
     let parameterTypeNode: ts.TypeNode | undefined;
+    let writtenTypeNode: ts.TypeNode | undefined;
 
     if (
         declaration &&
@@ -842,6 +843,7 @@ function convertProperty(
             !ts.isPropertyAssignment(declaration)
         ) {
             parameterTypeNode = getTypeAnnotation(declaration);
+            writtenTypeNode = declaration.type;
         }
         setModifiers(symbol, declaration, reflection);
     } else {
@@ -859,6 +861,7 @@ function convertProperty(
             context.withScope(reflection),
             context.checker.getTypeOfSymbol(symbol),
             parameterTypeNode,
+            writtenTypeNode,
         );
     }
 
@@ -1055,9 +1058,11 @@ function convertVariable(
     );
 
     let typeNode: ts.TypeNode | undefined;
+    let writtenTypeNode: ts.TypeNode | undefined;
     if (declaration && ts.isVariableDeclaration(declaration)) {
         // Otherwise we might have destructuring
         typeNode = getTypeAnnotation(declaration);
+        writtenTypeNode = declaration.type;
     }
 
     if (typeNode) {
@@ -1070,6 +1075,7 @@ function convertVariable(
             context.withScope(reflection),
             type,
             typeNode,
+            writtenTypeNode,
         );
     }
 

@@ -1126,7 +1126,7 @@ describe("Behavior Tests", () => {
         );
         equal(
             querySig(project, "Map.getFilter").type?.toString(),
-            "void | ExpressionSpecification",
+            "ExpressionSpecification | void",
         );
 
         logger.expectNoMessage("debug: Refusing to recurse*");
@@ -1596,5 +1596,39 @@ describe("Behavior Tests", () => {
         it("In a module exported as a namespace", () => {
             equal(reflToTree(convert("primaryExport/nested")), { api: exportsTree });
         });
+    });
+
+    it("Converts unions in the order they are written", () => {
+        const project = convert("unionOrder");
+        const type = (name: string) => query(project, name).type?.toString();
+
+        equal(type("Members.property"), '"vue" | "svelte" | "react"');
+        equal(type("Members.optional"), '"vue" | "svelte" | "react"');
+        equal(type("Members.nested"), 'Promise<Map<string, ("vue" | "svelte" | "react")[]>>');
+        equal(type("Members.tuple"), '["vue" | "react", ...("vue" | "react")[]]');
+        equal(type("Members.alias"), 'Framework | "angular"');
+        equal(type("Members.generic"), 'T | "vue" | "react"');
+        equal(query(project, "Indexed").indexSignatures?.[0].type?.toString(), '"vue" | "react"');
+
+        const sig = querySig(project, "fn");
+        equal(sig.parameters?.map(p => p.type?.toString()), ['"vue" | "react"', '"vue" | "react"', "T"]);
+        equal(sig.type?.toString(), '"vue" | "react"');
+        equal(sig.typeParameters?.[0].type?.toString(), '"vue" | "react"');
+        equal(sig.typeParameters?.[0].default?.toString(), '"vue" | "react"');
+        equal(querySig(project, "guard").type?.toString(), 'x is "vue" | "react"');
+    });
+
+    it("Only uses the written type to order unions when type parameters are replaced", () => {
+        const project = convert("unionOrder");
+        const type = (name: string) => query(project, name).type?.toString();
+
+        equal(type("Child.generic"), '"vue" | "react" | { a: 1 }');
+        equal(type("Child.mapped"), "Promise<Partial<{ a: 1 }>>");
+    });
+
+    it("Converts unions in JSDoc types in the order they are written", () => {
+        const sig = querySig(convert("unionOrderJs"), "fn");
+        equal(sig.parameters?.[0].type?.toString(), '"vue" | "react"');
+        equal(sig.type?.toString(), '"vue" | "react"');
     });
 });
