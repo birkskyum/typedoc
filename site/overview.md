@@ -4,7 +4,7 @@ title: Overview
 
 ## Requirements
 
-TypeDoc requires [Node.js](https://nodejs.org/) 20.16 or later in the 20.x line, or Node.js 22.3 or later.
+TypeDoc requires [Node.js](https://nodejs.org/) 20.19 or later in the 20.x line, or Node.js 22.3 or later.
 It can be installed either locally to your project or globally.
 
 > [!warning]
