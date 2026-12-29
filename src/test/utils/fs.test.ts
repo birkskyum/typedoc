@@ -123,6 +123,17 @@ describe("fs.ts", () => {
             });
         });
 
+        it("should traverse directories excluded by a negated pattern", () => {
+            fix.addFile("test.ts");
+            fix.dir("node_modules").addFile("keep.ts");
+            fix.dir("node_modules").addFile("ignored.ts");
+            fix.write();
+            equal(
+                glob(createGlobString(cwd, `!**/node_modules/ignored.ts`), cwd).map((f) => basename(f)).sort(),
+                ["keep.ts", "test.ts"],
+            );
+        });
+
         it("should ignore anything that is not a file, symbolic link, or directory", function (done) {
             // Use unix socket for example, because that's easiest to create.
             // Skip on Windows because it doesn't support unix sockets

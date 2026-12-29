@@ -26,6 +26,7 @@ title: Changelog
 ### Bug Fixes
 
 - Anchor links in the mobile hamburger menu now correctly scroll to their target, #3049.
+- Updated minimatch to v11, which fixes a denial of service vulnerability, #3150.
 - With `entryPointStrategy` set to `packages`, each package's programs are now disposed after it is converted, so the compiler process no longer holds every package's program until exit.
 
 ## v0.28.20 (2026-07-05)
