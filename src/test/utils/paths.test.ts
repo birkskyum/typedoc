@@ -1,6 +1,12 @@
 import { deepStrictEqual as equal } from "assert";
-import { createGlobString, getCommonDirectory, normalizePath, splitGlobToPathAndSpecial } from "#node-utils";
-import type { NormalizedPath } from "#utils";
+import {
+    createGlobString,
+    deriveRootDir,
+    getCommonDirectory,
+    normalizePath,
+    splitGlobToPathAndSpecial,
+} from "#node-utils";
+import type { GlobString, NormalizedPath } from "#utils";
 
 describe("paths.ts", () => {
     describe("splitGlobToPathAndSpecial", () => {
@@ -106,6 +112,26 @@ describe("paths.ts", () => {
 
         it("Does not respect Windows path separator, #2825", () => {
             equal(getCommonDirectory(["/a/b\\]/c", "/a/b\\]/d"]), "/a/b\\]");
+        });
+    });
+
+    describe("deriveRootDir", () => {
+        const derive = (...globs: string[]) => deriveRootDir(globs as GlobString[]);
+
+        it("Uses the directories before the first special part", () => {
+            equal(derive("/pkg/src/*.ts", "/pkg/test/*.ts"), "/pkg");
+            equal(derive("/pkg/src/a.ts"), "/pkg/src");
+        });
+
+        it("Handles braces", () => {
+            equal(derive("/pkg/src/{a,b}/*.ts"), "/pkg/src");
+            equal(derive("/pkg/src/{a,b}/index.ts"), "/pkg/src");
+            equal(derive("/pkg/{src/a,lib}/*.ts"), "/pkg");
+        });
+
+        it("Handles escaped characters", () => {
+            equal(derive("/pkg/\\[ui\\]/a/*.ts", "/pkg/\\[ui\\]/b/*.ts"), "/pkg/[ui]");
+            equal(derive("/pkg/\\[ui\\]/index.ts"), "/pkg/[ui]");
         });
     });
 

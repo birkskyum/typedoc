@@ -79,7 +79,7 @@
     "includeVersion": true,
     "logLevel": "Verbose",
     "externalSymbolLinkMappings": {
-        "@types/markdown-it": {
+        "markdown-it": {
             "MarkdownIt": "https://markdown-it.github.io/markdown-it/#MarkdownIt"
         }
     },

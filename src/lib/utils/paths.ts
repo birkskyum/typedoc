@@ -1,4 +1,4 @@
-import { countMatches, filterMap, type GlobString, type NormalizedPath } from "#utils";
+import { countMatches, type GlobString, type NormalizedPath } from "#utils";
 import { Minimatch } from "minimatch";
 import { dirname, isAbsolute, relative, resolve } from "path";
 
@@ -108,18 +108,10 @@ export function getCommonDirectory(files: readonly string[]): NormalizedPath {
 
 export function deriveRootDir(globPaths: GlobString[]): NormalizedPath {
     const globs = new MinimatchSet(globPaths).patterns;
-    const rootPaths = globs.flatMap((glob, i) =>
-        filterMap(glob.set, (set) => {
+    const rootPaths = globs.flatMap((glob) =>
+        glob.set.map((set) => {
             const stop = set.findIndex((part) => typeof part !== "string");
-            if (stop === -1) {
-                return globPaths[i];
-            } else {
-                const kept = set.slice(0, stop).join("/");
-                return globPaths[i].substring(
-                    0,
-                    globPaths[i].indexOf(kept) + kept.length,
-                );
-            }
+            return set.slice(0, stop === -1 ? set.length : stop).join("/");
         })
     );
     return getCommonDirectory(rootPaths);

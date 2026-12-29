@@ -43,15 +43,14 @@
     "dependencies": {
         "@gerrit0/mini-shiki": "^3.23.0",
         "lunr": "^2.3.9",
-        "markdown-it": "^14.3.0",
-        "minimatch": "^10.2.5",
+        "markdown-it": "^15.2.1",
+        "minimatch": "^11.0.10",
         "typescript": "7.1.2",
         "yaml": "^2.9.0"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
         "@types/lunr": "^2.3.7",
-        "@types/markdown-it": "^14.1.2",
         "@types/mocha": "^10.0.10",
         "@types/node": "^18.19.130",
         "c8": "^11.0.0",

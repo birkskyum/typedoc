@@ -437,7 +437,7 @@ describe("Behavior Tests", () => {
             typescript: {
                 Promise: "/promise2",
             },
-            "@types/markdown-it": {
+            "markdown-it": {
                 "MarkdownIt.Token": "https://markdown-it.github.io/markdown-it/#Token",
                 "*": "https://markdown-it.github.io/markdown-it/",
             },

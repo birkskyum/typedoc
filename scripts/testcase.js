@@ -25,7 +25,7 @@ function exec(cmd) {
     });
 }
 
-/** @param {import("markdown-it", { with: { "resolution-mode": "require" }}).Token} code */
+/** @param {import("markdown-it").Token} code */
 function guessExtension(code) {
     switch (code.info) {
         case "js":
