@@ -27,6 +27,7 @@ title: Changelog
 
 - Anchor links in the mobile hamburger menu now correctly scroll to their target, #3049.
 - Updated minimatch to v11, which fixes a denial of service vulnerability, #3150.
+- Entry points with braces before the last directory separator, such as `src/{a,b}/*.ts`, now match files, as do entry points in directories whose names contain special characters.
 - With `entryPointStrategy` set to `packages`, each package's programs are now disposed after it is converted, so the compiler process no longer holds every package's program until exit.
 
 ## v0.28.20 (2026-07-05)
