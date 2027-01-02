@@ -87,8 +87,7 @@ typedoc --tsserverPath ./node_modules/.bin/tsrs
 Path to the TypeScript 7 compiler executable that TypeDoc starts to read your project. Defaults
 to the `tsc` bundled with TypeDoc's `typescript` dependency. This can be used to point TypeDoc at a
 different TypeScript 7 build, or at an alternative implementation which speaks the same API
-protocol, such as [tsrs](https://github.com/oxc-project/tsrs). Alternative implementations are
-not officially supported.
+protocol, such as [tsrs](https://github.com/oxc-project/tsrs).
 
 The compiler process is started when TypeDoc reads `tsconfig.json`, so this option must be set
 on the command line, in a TypeDoc config file, or in `package.json`. It will be ignored with a

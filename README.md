@@ -1,6 +1,8 @@
 # typedoc-ts7
 
-`typedoc-ts7` is an unofficial fork of [TypeDoc](https://github.com/TypeStrong/typedoc) for TypeScript 7.1.
+`typedoc-ts7` is a compatibility fork of [TypeDoc](https://github.com/TypeStrong/typedoc) for TypeScript 7.1.
+It works with the official compiler and with [tsrs](https://github.com/oxc-project/tsrs), which you can select with
+[`--tsserverPath`](site/options/configuration.md#tsserverpath).
 
 ## Documentation
 
