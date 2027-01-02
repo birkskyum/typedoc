@@ -42,7 +42,7 @@ import { Converter } from "./converter/index.js";
 import { Renderer } from "./output/renderer.js";
 
 import { FileRegistry } from "#models";
-import { deriveRootDir, glob, readFile, setTypeScriptServerPath } from "#node-utils";
+import { deriveRootDir, getTypeScriptServerError, glob, readFile, setTypeScriptServerPath } from "#node-utils";
 import { type GlobString, i18n, Logger, LogLevel, type TranslatedString, unique } from "#utils";
 import { ok } from "assert";
 import { ApplicationEvents } from "./application-events.js";
@@ -337,6 +337,10 @@ export class Application extends AbstractComponent<
             this.logger.warn(
                 i18n.tsserverPath_0_ignored_compiler_already_started(nicePath(tsserverPath)),
             );
+        }
+        const serverError = getTypeScriptServerError();
+        if (serverError) {
+            this.logger.error(serverError);
         }
 
         for (

@@ -89,6 +89,9 @@ to the `tsc` bundled with TypeDoc's `typescript` dependency. This can be used to
 different TypeScript 7 build, or at an alternative implementation which speaks the same API
 protocol, such as [tsrs](https://github.com/oxc-project/tsrs).
 
+On Windows, the scripts in `node_modules/.bin` can't be started directly. Use the path of the `.exe`
+file instead, such as `./node_modules/@tsrs/win32-x64/tsrs.exe`.
+
 The compiler process is started when TypeDoc reads `tsconfig.json`, so this option must be set
 on the command line, in a TypeDoc config file, or in `package.json`. It will be ignored with a
 warning if set under `"typedocOptions"` in `tsconfig.json`.

@@ -11,7 +11,7 @@ import { createRequire } from "module";
 import { tsdocBlockTags, tsdocInlineTags, tsdocModifierTags } from "../tsdoc-defaults.js";
 import { findTsConfigFile, getTypeDocOptionsFromTsConfig, readTsConfig } from "../../tsconfig.js";
 import { diagnostics } from "../../loggers.js";
-import { setTypeScriptServerPath } from "../../compiler.js";
+import { getTypeScriptServerError, setTypeScriptServerPath } from "../../compiler.js";
 
 function isSupportForTags(obj: unknown): obj is Record<TagString, boolean | undefined> {
     return (
@@ -87,6 +87,10 @@ export class TSConfigReader implements OptionsReader {
         // Packages share the compiler process selected by the root options
         if (container.packageDir === undefined) {
             setTypeScriptServerPath(container.getValue("tsserverPath"));
+        }
+        // Application reports this once all options have been read
+        if (getTypeScriptServerError()) {
+            return;
         }
         const parsed = readTsConfig(fileToRead, logger);
         if (!parsed) {

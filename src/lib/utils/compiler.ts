@@ -1,5 +1,8 @@
 import { resolve } from "node:path";
+import { i18n, type TranslatedString } from "#utils";
 import * as ts from "../ts.js";
+import { isExecutable } from "./fs.js";
+import { nicePath } from "./paths.js";
 
 let api: ts.API | undefined;
 let requestedServerPath: string | undefined;
@@ -21,11 +24,25 @@ export function getTypeScriptServerPath(): string | undefined {
 }
 
 /**
+ * Get the error to report if the compiler process can't be started. This has to be checked before
+ * starting it, as the API client signals TypeDoc's whole process group if the process didn't start.
+ */
+export function getTypeScriptServerError(): TranslatedString | undefined {
+    const path = getTypeScriptServerPath();
+    if (!api && path && !isExecutable(path)) {
+        return i18n.compiler_0_cannot_be_started(nicePath(path));
+    }
+}
+
+/**
  * Get the TypeScript API, which starts a compiler process the first time it is
  * used. All programs in this process share it.
  */
 export function getTypeScriptApi(): ts.API {
     if (!api) {
+        const error = getTypeScriptServerError();
+        if (error) throw new Error(error);
+
         apiServerPath = getTypeScriptServerPath();
         api = new ts.API({ cwd: process.cwd(), tsserverPath: apiServerPath });
     }

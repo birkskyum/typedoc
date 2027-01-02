@@ -244,6 +244,8 @@ export default {
     tsconfig_file_specifies_tsconfig_file: `"typedocOptions" in tsconfig file may not specify a tsconfig file to read`,
     tsserverPath_0_ignored_compiler_already_started:
         `The tsserverPath option ({0}) was set after the TypeScript compiler process started and will be ignored. Set it on the command line, in a TypeDoc config file, or with the TYPEDOC_TSSERVER_PATH environment variable`,
+    compiler_0_cannot_be_started:
+        `The TypeScript compiler {0} does not exist or is not executable. Check the tsserverPath option or the TYPEDOC_TSSERVER_PATH environment variable`,
     tags_0_defined_in_typedoc_json_overwritten_by_tsdoc_json:
         `The {0} defined in typedoc.json will be overwritten by configuration in tsdoc.json`,
     failed_read_tsdoc_json_0: `Failed to read tsdoc.json file at {0}`,

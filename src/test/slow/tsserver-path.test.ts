@@ -10,6 +10,20 @@ import { type ProjectAPI, tempdirProject } from "../fs-fixture-builder.js";
 const tsc = join(fileURLToPath(import.meta.resolve("typescript/package.json")), "../bin/tsc");
 const cli = join(TYPEDOC_ROOT, "src/lib/cli.ts");
 
+function spawnTypeDoc(cwd: string, script: string, args: string[], serverPath?: string) {
+    const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        TSX_TSCONFIG_PATH: join(TYPEDOC_ROOT, ".config/tsconfig.mocha.json"),
+        TYPEDOC_TSSERVER_PATH: serverPath,
+    };
+    const result = spawnSync(
+        process.execPath,
+        ["--import", import.meta.resolve("tsx"), "--conditions=typedoc-ts", script, ...args],
+        { cwd, encoding: "utf-8", env },
+    );
+    return { status: result.status, output: result.stdout + result.stderr };
+}
+
 describe("tsserverPath", () => {
     let project: ProjectAPI;
 
@@ -46,19 +60,8 @@ describe("tsserverPath", () => {
         chmodSync(join(project.cwd, "root-tsc"), 0o755);
         chmodSync(join(project.cwd, "other-tsc"), 0o755);
 
-        const env: NodeJS.ProcessEnv = {
-            ...process.env,
-            TSX_TSCONFIG_PATH: join(TYPEDOC_ROOT, ".config/tsconfig.mocha.json"),
-        };
-        delete env["TYPEDOC_TSSERVER_PATH"];
-
-        const result = spawnSync(
-            process.execPath,
-            ["--import", import.meta.resolve("tsx"), "--conditions=typedoc-ts", script, ...args],
-            { cwd: project.cwd, encoding: "utf-8", env },
-        );
-        const output = result.stdout + result.stderr;
-        equal(result.status, 0, output);
+        const { status, output } = spawnTypeDoc(project.cwd, script, args);
+        equal(status, 0, output);
         equal(output.includes("tsserverPath option"), false, output);
         return readFile(join(project.cwd, "started.log")).trim().split("\n");
     }
@@ -113,4 +116,47 @@ describe("tsserverPath", () => {
             equal(run(join(project.cwd, "run.mjs")), ["root-tsc"]);
         });
     }
+});
+
+describe("tsserverPath which can't be started", () => {
+    let project: ProjectAPI;
+
+    beforeEach(() => {
+        project = tempdirProject({ name: "typedoc-tsserver-", rootDir: tmpdir() });
+        project.addFile("index.ts", "export const a = 1;");
+        project.addFile("script", "#!/bin/sh");
+        project.addFile("dir/file", "");
+    });
+
+    afterEach(() => {
+        project.rm();
+    });
+
+    function checkError(path: string, args: string[], serverPath?: string) {
+        project.write();
+        const { status, output } = spawnTypeDoc(
+            project.cwd,
+            cli,
+            ["--entryPoints", "index.ts", "--emit", "none", ...args],
+            serverPath,
+        );
+        equal(status, 1, output);
+        equal(output.split(`The TypeScript compiler ${path} does not exist or is not executable`).length, 2, output);
+        equal(output.includes("unexpected error"), false, output);
+    }
+
+    for (const path of ["./missing", "./script", "./dir"]) {
+        it(`Reports ${path} with a tsconfig.json`, () => {
+            project.addJsonFile("tsconfig.json", { compilerOptions: { types: [] }, files: ["index.ts"] });
+            checkError(path, ["--tsserverPath", path]);
+        });
+    }
+
+    it("Reports a missing compiler without a tsconfig.json", () => {
+        checkError("./missing", ["--tsserverPath", "./missing"]);
+    });
+
+    it("Reports a missing compiler set with the environment variable", () => {
+        checkError("./missing", [], "./missing");
+    });
 });

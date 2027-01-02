@@ -14,6 +14,17 @@ export function isFile(file: string) {
     }
 }
 
+export function isExecutable(file: string) {
+    // Windows can only start .exe files, and adds the extension if it is missing
+    const path = process.platform === "win32" && !/\.exe$/i.test(file) ? `${file}.exe` : file;
+    try {
+        fs.accessSync(path, fs.constants.X_OK);
+        return isFile(path);
+    } catch {
+        return false;
+    }
+}
+
 export function isDir(path: string) {
     try {
         return fs.statSync(path).isDirectory();
